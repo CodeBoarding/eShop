@@ -1,0 +1,321 @@
+{
+ "version": 1,
+ "repo": "CodeBoarding/eShop",
+ "headSha": "0efa917c240d0efec9f3f3299252d671ea408466",
+ "baseSha": "92d85b667df5659a74fbc183c177a627566102cb",
+ "generatedAt": "2026-11-27T15:57:15.631Z",
+ "pr": 8,
+ "generator": "hand-written",
+ "summary": "Basket now checks every product with Catalog before saving, and Catalog prices basket lines by running Basket's own code, so the two services now depend on each other",
+ "coverage": {
+  "files": 14,
+  "lines": 719,
+  "otherFiles": 0,
+  "otherLines": 0
+ },
+ "themes": [
+  {
+   "id": "t1",
+   "title": "Catalog and Basket now depend on each other",
+   "what": "Basket calls Catalog over HTTP on every update, and Catalog compiles Basket's code into itself.",
+   "changes": [
+    "u1",
+    "u2"
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "id": "u1",
+   "n": 1,
+   "kind": "change",
+   "bucket": "judge",
+   "title": "Basket asks Catalog before saving any basket",
+   "what": "Every basket update now checks its products against Catalog over HTTP, and refuses the update when a product is missing or Catalog cannot answer.",
+   "look": {
+    "text": "Empty baskets skip the Catalog call, so clearing a basket still works during a Catalog outage.",
+    "type": "verify",
+    "file": "src/Basket.API/Grpc/BasketService.cs",
+    "line": 64,
+    "side": "head"
+   },
+   "files": [
+    "src/Basket.API/Grpc/BasketService.cs",
+    "src/Basket.API/Services/CatalogClient.cs",
+    "src/Basket.API/Extensions/Extensions.cs",
+    "src/Basket.API/Program.cs",
+    "src/eShop.AppHost/Program.cs"
+   ],
+   "lines": 71,
+   "components": [
+    "7.3",
+    "7.1"
+   ],
+   "functions": [
+    {
+     "key": "src/Basket.API/Grpc/BasketService.cs|src.Basket.API.Grpc.BasketService.UpdateBasket(UpdateBasketRequest request, ServerCallContext context)",
+     "label": "BasketService.UpdateBasket(UpdateBasketRequest request, ServerCallContext context)",
+     "file": "src/Basket.API/Grpc/BasketService.cs",
+     "line": 40,
+     "component": "7.3",
+     "status": "changed",
+     "role": "Saves a shopper's basket",
+     "changed": "Rejects bad lines, then asks Catalog which products exist before saving"
+    },
+    {
+     "key": "src/Basket.API/Services/CatalogClient.cs|src.Basket.API.Services.CatalogClient.CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)",
+     "label": "CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)",
+     "file": "src/Basket.API/Services/CatalogClient.cs",
+     "line": 7,
+     "component": "7.3",
+     "status": "new",
+     "role": "Asks Catalog which products exist",
+     "changed": "New: one batch call to /api/catalog/items/by"
+    },
+    {
+     "key": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetItemsByIds(CatalogServices services, int[] ids)",
+     "label": "CatalogApi.GetItemsByIds(CatalogServices services, int[] ids)",
+     "file": "src/Catalog.API/Apis/CatalogApi.cs",
+     "line": 213,
+     "component": "3.2",
+     "status": "unchanged",
+     "role": "Returns catalog items by id"
+    },
+    {
+     "key": "src/Basket.API/Extensions/Extensions.cs|src.Basket.API.Extensions.Extensions.Extensions.AddApplicationServices(this IHostApplicationBuilder builder)",
+     "label": "Extensions.AddApplicationServices(this IHostApplicationBuilder builder)",
+     "file": "src/Basket.API/Extensions/Extensions.cs",
+     "line": 11,
+     "component": "7.1",
+     "status": "changed",
+     "role": "Wires Basket's services",
+     "changed": "Registers the Catalog client at https+http://catalog-api"
+    }
+   ],
+   "calls": [
+    {
+     "from": "src/Basket.API/Grpc/BasketService.cs|src.Basket.API.Grpc.BasketService.UpdateBasket(UpdateBasketRequest request, ServerCallContext context)",
+     "to": "src/Basket.API/Services/CatalogClient.cs|src.Basket.API.Services.CatalogClient.CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)",
+     "context": false,
+     "line": 69,
+     "change": "added",
+     "label": "checks the products with",
+     "says": "{from} now asks {to} which of the basket's products still exist, before it writes anything"
+    },
+    {
+     "from": "src/Basket.API/Services/CatalogClient.cs|src.Basket.API.Services.CatalogClient.CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)",
+     "to": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetItemsByIds(CatalogServices services, int[] ids)",
+     "context": false,
+     "line": 10,
+     "change": "added",
+     "label": "asks over HTTP for the items in",
+     "says": "{from} calls {to} over HTTP with every product id in the basket"
+    }
+   ],
+   "boxLines": {
+    "7": "Basket now depends on Catalog for every update",
+    "7.3": "Basket updates wait for a Catalog product check",
+    "7.1": "Catalog client registered with retries and service discovery",
+    "3": "Catalog now answers Basket's product checks",
+    "3.2": "Existing batch lookup now serves Basket on every update"
+   },
+   "tests": [
+    "tests/Basket.UnitTests/BasketPreviewTests.cs",
+    "tests/Basket.UnitTests/BasketServiceTests.cs"
+   ],
+   "docs": [],
+   "pieces": [
+    {
+     "id": "u1p1",
+     "kind": "config",
+     "title": "Catalog client wiring",
+     "what": "Basket registers a typed Catalog client and switches to the full service defaults, which add retries, timeouts and service discovery to its HTTP calls.",
+     "lines": 5,
+     "files": [
+      "src/Basket.API/Extensions/Extensions.cs",
+      "src/Basket.API/Program.cs"
+     ],
+     "functions": [
+      "src/Basket.API/Extensions/Extensions.cs|src.Basket.API.Extensions.Extensions.Extensions.AddApplicationServices(this IHostApplicationBuilder builder)"
+     ],
+     "components": [
+      "7.1"
+     ]
+    },
+    {
+     "id": "u1p2",
+     "kind": "config",
+     "title": "Basket starts after Catalog",
+     "what": "The app host gives Basket a reference to Catalog and waits for Catalog before starting it.",
+     "lines": 2,
+     "files": [
+      "src/eShop.AppHost/Program.cs"
+     ],
+     "functions": [],
+     "components": []
+    }
+   ],
+   "story": "A shopper changes their basket and Basket's UpdateBasket runs. It first refuses more than 100 lines, duplicate products and ids or quantities that are not positive. For a basket with items it then asks the new Catalog client which of the products exist, and the client calls Catalog's batch lookup over HTTP. A missing product refuses the update; a Catalog failure answers Unavailable and leaves the stored basket as it was. Only then is the basket saved to Redis."
+  },
+  {
+   "id": "u2",
+   "n": 2,
+   "kind": "new",
+   "bucket": "judge",
+   "title": "Catalog prices a basket line with Basket's own code",
+   "what": "A new read-only endpoint, GET /api/catalog/items/{id}/basket-preview, prices one line by running Basket's validation and pricing code inside Catalog.",
+   "look": {
+    "text": "The route joins the group shared by API versions 1.0 and 2.0, so it becomes part of the 1.0 contract too.",
+    "type": "verify",
+    "file": "src/Catalog.API/Apis/CatalogApi.cs",
+    "line": 42,
+    "side": "head"
+   },
+   "files": [
+    "src/Catalog.API/Apis/CatalogApi.cs",
+    "src/Basket.API/Model/BasketPreview.cs",
+    "src/Catalog.API/Catalog.API.csproj",
+    "src/Catalog.API/Catalog.API.json",
+    "src/Catalog.API/Catalog.API_v2.json"
+   ],
+   "lines": 301,
+   "components": [
+    "3.2",
+    "7.4"
+   ],
+   "functions": [
+    {
+     "key": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.MapCatalogApi(this IEndpointRouteBuilder app)",
+     "label": "CatalogApi.MapCatalogApi(this IEndpointRouteBuilder app)",
+     "file": "src/Catalog.API/Apis/CatalogApi.cs",
+     "line": 13,
+     "component": "3.2",
+     "status": "changed",
+     "role": "Registers Catalog's endpoints",
+     "changed": "Adds the basket-preview route to API versions 1.0 and 2.0"
+    },
+    {
+     "key": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetBasketPreview(CatalogServices services, int id, int quantity = 1)",
+     "label": "CatalogApi.GetBasketPreview(CatalogServices services, int id, int quantity = 1)",
+     "file": "src/Catalog.API/Apis/CatalogApi.cs",
+     "line": 244,
+     "component": "3.2",
+     "status": "new",
+     "role": "Prices one basket line",
+     "changed": "New: loads the item, then hands it to Basket's preview code"
+    },
+    {
+     "key": "src/Basket.API/Model/BasketPreview.cs|src.Basket.API.Model.BasketPreview.Create(BasketItem item)",
+     "label": "BasketPreview.Create(BasketItem item)",
+     "file": "src/Basket.API/Model/BasketPreview.cs",
+     "line": 6,
+     "component": "7.4",
+     "status": "new",
+     "role": "Builds a priced, validated line",
+     "changed": "New: validates the item and multiplies price by quantity"
+    },
+    {
+     "key": "src/Basket.API/Model/BasketItem.cs|src.Basket.API.Model.BasketItem.Validate(ValidationContext validationContext)",
+     "label": "BasketItem.Validate(ValidationContext)",
+     "file": "src/Basket.API/Model/BasketItem.cs",
+     "line": 13,
+     "component": "7.4",
+     "status": "unchanged",
+     "role": "Basket's rule for a valid line"
+    }
+   ],
+   "calls": [
+    {
+     "from": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.MapCatalogApi(this IEndpointRouteBuilder app)",
+     "to": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetBasketPreview(CatalogServices services, int id, int quantity = 1)",
+     "context": true,
+     "line": 42,
+     "change": "context",
+     "label": "routes the preview request to",
+     "says": "{from} routes GET /items/{id}/basket-preview to {to}"
+    },
+    {
+     "from": "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetBasketPreview(CatalogServices services, int id, int quantity = 1)",
+     "to": "src/Basket.API/Model/BasketPreview.cs|src.Basket.API.Model.BasketPreview.Create(BasketItem item)",
+     "context": false,
+     "line": 263,
+     "change": "added",
+     "label": "runs Basket's code in-process",
+     "says": "{from} calls {to} directly, inside Catalog's process, through the new reference to the Basket.API project"
+    },
+    {
+     "from": "src/Basket.API/Model/BasketPreview.cs|src.Basket.API.Model.BasketPreview.Create(BasketItem item)",
+     "to": "src/Basket.API/Model/BasketItem.cs|src.Basket.API.Model.BasketItem.Validate(ValidationContext validationContext)",
+     "context": true,
+     "line": 8,
+     "change": "context",
+     "label": "validates the line with",
+     "says": "{from} checks the line with {to}, Basket's existing rule"
+    }
+   ],
+   "boxLines": {
+    "3": "Catalog now compiles Basket's code into itself",
+    "3.2": "New preview endpoint calls Basket code directly",
+    "7": "Basket's model code now also runs inside Catalog",
+    "7.4": "New preview record prices a validated line"
+   },
+   "tests": [
+    "tests/Basket.UnitTests/BasketPreviewTests.cs",
+    "tests/Catalog.FunctionalTests/CatalogApiFixture.cs",
+    "tests/Catalog.FunctionalTests/CatalogApiTests.cs"
+   ],
+   "docs": [],
+   "pieces": [
+    {
+     "id": "u2p1",
+     "kind": "config",
+     "title": "Catalog references the Basket.API project",
+     "what": "Catalog.API.csproj adds a project reference to Basket.API and a publish step that keeps Basket's appsettings out of Catalog's output.",
+     "lines": 9,
+     "files": [
+      "src/Catalog.API/Catalog.API.csproj"
+     ],
+     "functions": [],
+     "components": []
+    },
+    {
+     "id": "u2p2",
+     "kind": "docs",
+     "title": "OpenAPI documents for both versions",
+     "what": "The 1.0 and 2.0 OpenAPI documents describe the new endpoint and its BasketPreview response.",
+     "lines": 240,
+     "files": [
+      "src/Catalog.API/Catalog.API.json",
+      "src/Catalog.API/Catalog.API_v2.json"
+     ],
+     "functions": [],
+     "components": []
+    }
+   ],
+   "story": "A caller asks Catalog to price a quantity of one product. Catalog refuses an id that is not positive and answers 404 for an unknown item. It then fills a Basket line with the item's name and current price and calls Basket's BasketPreview.Create directly, in its own process, which validates the line with Basket's existing rule and multiplies price by quantity. A validation failure answers 400; nothing is written and no stock is reserved."
+  },
+  {
+   "id": "u3",
+   "n": 3,
+   "kind": "tests",
+   "bucket": "skim",
+   "title": "Tests for the product check and the preview",
+   "what": "Basket tests cover the new limits, missing products and Catalog failures with a fake Catalog; Catalog tests call the preview endpoint, and the test host now names Catalog's assembly because Basket brings a second Program type.",
+   "look": null,
+   "files": [
+    "tests/Basket.UnitTests/BasketPreviewTests.cs",
+    "tests/Basket.UnitTests/BasketServiceTests.cs",
+    "tests/Catalog.FunctionalTests/CatalogApiFixture.cs",
+    "tests/Catalog.FunctionalTests/CatalogApiTests.cs"
+   ],
+   "lines": 347,
+   "components": [],
+   "functions": [],
+   "calls": [],
+   "boxLines": {},
+   "tests": [],
+   "docs": [],
+   "pieces": []
+  }
+ ]
+}

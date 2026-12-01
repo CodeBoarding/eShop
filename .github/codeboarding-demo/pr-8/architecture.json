@@ -1,0 +1,178 @@
+{
+ "feature": "architecture",
+ "schema": 1,
+ "repo": "CodeBoarding/eShop",
+ "headSha": "0efa917c240d0efec9f3f3299252d671ea408466",
+ "generator": {
+  "model": "hand-written",
+  "hosted": true,
+  "version": "bfe4f7c5b939"
+ },
+ "coverage": {
+  "languages": [
+   "C#"
+  ],
+  "files": {
+   "seen": 8,
+   "total": 8
+  },
+  "unread": [],
+  "partlyRead": 0,
+  "skippedFiles": 6,
+  "source": true
+ },
+ "status": "ok",
+ "pr": 8,
+ "data": {
+  "findings": [
+   {
+    "id": "w1",
+    "source": "model",
+    "kind": "Service dependency cycle",
+    "riskKind": "Slows future work",
+    "severity": "high",
+    "title": "Catalog and Basket now depend on each other",
+    "impact": "Catalog now compiles the whole Basket.API service into itself to reuse one preview method, while Basket calls Catalog over HTTP. The two services can no longer be built, versioned or deployed apart: every Basket change ships inside Catalog as well. The PR already needed two workarounds for it: Catalog's tests must name an assembly because Basket brings a second Program type, and a publish step keeps Basket's settings out of Catalog.",
+    "fix": "Move BasketItem and BasketPreview into a small library both services reference, or compute the preview inside Catalog.",
+    "fact": "Catalog.API.csproj references Basket.API.csproj; BasketService.UpdateBasket calls Catalog's /api/catalog/items/by.",
+    "anchors": {
+     "code": {
+      "file": "src/Catalog.API/Catalog.API.csproj",
+      "line": 41
+     },
+     "flow": {
+      "change": "u2",
+      "call": [
+       "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetBasketPreview(CatalogServices services, int id, int quantity = 1)",
+       "src/Basket.API/Model/BasketPreview.cs|src.Basket.API.Model.BasketPreview.Create(BasketItem item)"
+      ]
+     },
+     "map": {
+      "components": [
+       "3.2",
+       "7.4",
+       "7.3"
+      ],
+      "expand": [
+       "3",
+       "7"
+      ],
+      "edges": [
+       [
+        "3.2",
+        "7.4"
+       ],
+       [
+        "7.3",
+        "3.2"
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "id": "w2",
+    "source": "model",
+    "kind": "New runtime dependency",
+    "riskKind": "Outages spread",
+    "severity": "medium",
+    "title": "Basket updates now fail whenever Catalog is down or slow",
+    "impact": "Every basket update with items now waits on Catalog. With the retries and 30-second total timeout Basket's HTTP calls now get, a slow Catalog holds each add-to-basket for up to 30 seconds before it fails as Unavailable, and the app host no longer starts Basket until Catalog is up. Before this PR, Basket worked on its own.",
+    "fix": "Check products at checkout rather than on every update, or keep a product list in Basket and accept updates when Catalog cannot answer.",
+    "anchors": {
+     "code": {
+      "file": "src/Basket.API/Grpc/BasketService.cs",
+      "line": 69
+     },
+     "flow": {
+      "change": "u1",
+      "call": [
+       "src/Basket.API/Grpc/BasketService.cs|src.Basket.API.Grpc.BasketService.UpdateBasket(UpdateBasketRequest request, ServerCallContext context)",
+       "src/Basket.API/Services/CatalogClient.cs|src.Basket.API.Services.CatalogClient.CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)"
+      ]
+     },
+     "map": {
+      "components": [
+       "7.3",
+       "3.2"
+      ],
+      "expand": [
+       "3",
+       "7"
+      ],
+      "edges": [
+       [
+        "7.3",
+        "3.2"
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "id": "w3",
+    "source": "model",
+    "kind": "Unrecoverable state",
+    "riskKind": "Customers get stuck",
+    "severity": "medium",
+    "title": "A basket holding a deleted product can no longer be changed",
+    "impact": "Basket stores product ids. Once Catalog deletes a product, every later update to that basket fails with FailedPrecondition, even adding a different item. The message says to refresh the basket, but a refresh returns the same stored ids; nothing in Basket removes the missing one, and the web shop cannot show the line for the shopper to remove (BasketState throws on a product Catalog does not return).",
+    "fix": "Drop ids Catalog no longer knows, save the rest, and tell the caller which lines were removed.",
+    "anchors": {
+     "code": {
+      "file": "src/Basket.API/Grpc/BasketService.cs",
+      "line": 82
+     },
+     "flow": {
+      "change": "u1",
+      "call": [
+       "src/Basket.API/Grpc/BasketService.cs|src.Basket.API.Grpc.BasketService.UpdateBasket(UpdateBasketRequest request, ServerCallContext context)",
+       "src/Basket.API/Services/CatalogClient.cs|src.Basket.API.Services.CatalogClient.CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)"
+      ]
+     },
+     "map": {
+      "components": [
+       "7.3"
+      ],
+      "expand": [
+       "7"
+      ],
+      "edges": []
+     }
+    }
+   },
+   {
+    "id": "w4",
+    "source": "model",
+    "kind": "Misleading error",
+    "riskKind": "Slower diagnosis",
+    "severity": "note",
+    "title": "Permanent Catalog errors are reported as a temporary outage",
+    "impact": "The catch treats every HttpRequestException as Catalog being unavailable. A 400 or 404 from Catalog, such as an API version it does not serve, tells shoppers to retry and is logged only as a warning, though retrying can never succeed.",
+    "fix": "Treat 5xx, 429 and timeouts as Unavailable; report other status codes as an internal error and log them as errors.",
+    "anchors": {
+     "code": {
+      "file": "src/Basket.API/Grpc/BasketService.cs",
+      "line": 71
+     },
+     "flow": {
+      "change": "u1",
+      "call": [
+       "src/Basket.API/Services/CatalogClient.cs|src.Basket.API.Services.CatalogClient.CatalogClient.GetProductIdsAsync(IEnumerable<int> productIds, CancellationToken cancellationToken)",
+       "src/Catalog.API/Apis/CatalogApi.cs|src.Catalog.API.Apis.CatalogApi.GetItemsByIds(CatalogServices services, int[] ids)"
+      ]
+     },
+     "map": {
+      "components": [
+       "7.3"
+      ],
+      "expand": [
+       "7"
+      ],
+      "edges": []
+     }
+    }
+   }
+  ]
+ }
+}

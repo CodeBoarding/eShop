@@ -1,0 +1,59 @@
+name: CodeBoarding demo results
+
+# Republishes run 46028637786's review of commit 0efa917 for pull request 8, with a hand-written
+# guide and risks (.github/codeboarding-demo/pr-8/), so PR 8's review page reads them. Runs only when
+# the `codeboarding-demo-results` label is added to PR 12, which shares PR 8's head commit; the review
+# workflow ignores labels.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  republish:
+    if: github.event.label.name == 'codeboarding-demo-results' && github.event.pull_request.head.sha == '0efa917c240d0efec9f3f3299252d671ea408466'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      SOURCE_RUN: '46028637786'
+      REVIEW: codeboarding-review-46028637786-1
+      BASE_ID: '14145033481'
+      BASE: codeboarding-base-f08a14cf23f43666-92d85b667df5659a74fbc183c177a627566102cb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/codeboarding-demo
+      - name: Download the review and its base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n "$REVIEW" -D review
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$BASE_ID/zip" > base.zip
+          mkdir base && unzip -q base.zip -d base
+          find review base -type f | sort
+      - name: Re-upload the base with longer retention
+        id: base
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BASE }}
+          path: base/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Swap in the hand-written guide and risks for PR 8
+        run: |
+          rm -f review/closed/bundle.json.xz
+          cp .github/codeboarding-demo/pr-8/review_guide.json review/review_guide.json
+          cp .github/codeboarding-demo/pr-8/architecture.json review/closed/architecture.json
+          cp .github/codeboarding-demo/pr-8/merge_risk.json review/closed/merge_risk.json
+          jq --arg id '${{ steps.base.outputs.artifact-id }}' '.base_artifact_id = $id | .pr_number = "8"' review/metadata.json > m.json
+          mv m.json review/metadata.json
+          cat review/metadata.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codeboarding-review-${{ github.run_id }}-1
+          path: review/
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,62 @@
+{
+ "feature": "merge-risk",
+ "schema": 2,
+ "repo": "CodeBoarding/eShop",
+ "pr": 8,
+ "headSha": "0efa917c240d0efec9f3f3299252d671ea408466",
+ "status": "ok",
+ "facts": {
+  "files": 14,
+  "sourceFiles": 7,
+  "srcLines": 123,
+  "tests": 4,
+  "patches": "all"
+ },
+ "checklist": {
+  "model": "typesafe/jev-1.14-20261014",
+  "version": 1,
+  "probabilities": {
+   "signin": 0.7,
+   "billing": 0.44,
+   "stored_data": 0.42,
+   "releases": 0.0,
+   "dependency_major_or_preview": 0.18,
+   "platform_minimum": 0.07,
+   "contract": 0.95,
+   "external_call": 0.97,
+   "core_dependency": 0.41
+  },
+  "cut": false,
+  "yes": [
+   "contract",
+   "external_call"
+  ],
+  "decided": true,
+  "reviewed": true
+ },
+ "reasons": [
+  {
+   "level": "medium",
+   "code": "checklist",
+   "params": {
+    "question": "contract"
+   },
+   "file": "src/Catalog.API/Apis/CatalogApi.cs",
+   "line": 42,
+   "side": "RIGHT",
+   "explanation": "The changed lines add a new public Catalog API endpoint and response schema, which external clients can consume."
+  },
+  {
+   "level": "medium",
+   "code": "checklist",
+   "params": {
+    "question": "external_call"
+   },
+   "file": "src/Basket.API/Services/CatalogClient.cs",
+   "line": 10,
+   "side": "RIGHT",
+   "explanation": "The changed lines add an HTTP call from Basket to Catalog via GetFromJsonAsync against the catalog API URL."
+  }
+ ],
+ "sensitive": []
+}
