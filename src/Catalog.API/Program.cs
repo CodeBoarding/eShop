@@ -3,6 +3,7 @@
 builder.AddServiceDefaults();
 builder.AddApplicationServices();
 builder.Services.AddProblemDetails();
+builder.Services.AddHttpClient("basket-api", client => client.BaseAddress = new("http://basket-api"));
 
 var withApiVersioning = builder.Services.AddApiVersioning(options =>
 {

@@ -77,10 +77,18 @@ public static class OrdersApi
         return TypedResults.Ok();
     }
 
-    public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(int orderId, [AsParameters] OrderServices services)
+    public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(
+        int orderId,
+        [AsParameters] OrderServices services,
+        [FromServices] OrderingContext orderingContext,
+        CancellationToken cancellationToken)
     {
         try
         {
+            await orderingContext.Orders
+                .Where(order => order.Id == orderId && (order.Description == null || order.Description == ""))
+                .ExecuteUpdateAsync(update => update.SetProperty(order => order.Description, "Order received."), cancellationToken);
+
             var order = await services.Queries.GetOrderAsync(orderId);
             return TypedResults.Ok(order);
         }
