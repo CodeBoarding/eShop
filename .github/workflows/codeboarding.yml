@@ -30,10 +30,8 @@ concurrency:
 
 jobs:
   review:
-    # Evaluation base: CodeBoarding's review does not run on pull requests into test/eval-base, so
-    # other reviewers see them first. Their base moves to test/merge-risk-base to run ours.
+    # Staging review test: this branch turns the review back on, against the deployed staging service.
     if: >
-      false &&
       (github.event_name == 'pull_request' && github.event.action != 'closed' &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request != null &&
@@ -48,8 +46,9 @@ jobs:
       id-token: write       # mint a GitHub OIDC token for the free hosted tier (write is the only level for id-token)
       actions: read         # let a repeat review download the analysis an earlier run published, instead of re-deriving the whole PR
     steps:
-      - uses: CodeBoarding/CodeBoarding-action@v1
+      - uses: CodeBoarding/CodeBoarding-action@075b843cce9eb3113fc002c28aa227ed0b668afa
         with:
+          review_guide_url: staging
           codeboarding_analysis_location: in_place
           # Billed to the CodeBoarding license in the CODEBOARDING_LICENSE secret.
           llm: license
