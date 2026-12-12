@@ -52,6 +52,11 @@ public class BasketService(
             {
                 throw new RpcException(new Status(StatusCode.InvalidArgument, "Quantity must be positive."));
             }
+
+            if (item.Quantity > 99)
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "Quantity cannot exceed 99."));
+            }
         }
 
         var customerBasket = MapToCustomerBasket(userId, request);
