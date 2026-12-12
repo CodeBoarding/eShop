@@ -46,6 +46,14 @@ public class BasketService(
             logger.LogDebug("Begin UpdateBasket call from method {Method} for basket id {Id}", context.Method, userId);
         }
 
+        foreach (var item in request.Items)
+        {
+            if (item.Quantity <= 0)
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "Quantity must be positive."));
+            }
+        }
+
         var customerBasket = MapToCustomerBasket(userId, request);
         var response = await repository.UpdateBasketAsync(customerBasket);
         if (response is null)
