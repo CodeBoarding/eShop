@@ -79,6 +79,11 @@ public static class OrdersApi
 
     public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(int orderId, [AsParameters] OrderServices services)
     {
+        if (orderId <= 0)
+        {
+            return TypedResults.NotFound();
+        }
+
         try
         {
             var order = await services.Queries.GetOrderAsync(orderId);
