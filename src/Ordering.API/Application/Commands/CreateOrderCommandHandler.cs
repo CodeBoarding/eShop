@@ -1,6 +1,7 @@
 ﻿namespace eShop.Ordering.API.Application.Commands;
 
 using eShop.Ordering.Domain.AggregatesModel.OrderAggregate;
+using Npgsql;
 
 // Regular CommandHandler
 public class CreateOrderCommandHandler
@@ -11,23 +12,43 @@ public class CreateOrderCommandHandler
     private readonly IMediator _mediator;
     private readonly IOrderingIntegrationEventService _orderingIntegrationEventService;
     private readonly ILogger<CreateOrderCommandHandler> _logger;
+    private readonly IConfiguration _configuration;
 
     // Using DI to inject infrastructure persistence Repositories
     public CreateOrderCommandHandler(IMediator mediator,
         IOrderingIntegrationEventService orderingIntegrationEventService,
         IOrderRepository orderRepository,
         IIdentityService identityService,
-        ILogger<CreateOrderCommandHandler> logger)
+        ILogger<CreateOrderCommandHandler> logger,
+        IConfiguration configuration)
     {
         _orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
         _identityService = identityService ?? throw new ArgumentNullException(nameof(identityService));
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
         _orderingIntegrationEventService = orderingIntegrationEventService ?? throw new ArgumentNullException(nameof(orderingIntegrationEventService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _configuration = configuration;
     }
 
     public async Task<bool> Handle(CreateOrderCommand message, CancellationToken cancellationToken)
     {
+        await using var catalog = new NpgsqlConnection(_configuration.GetConnectionString("catalogdb"));
+        await catalog.OpenAsync(cancellationToken);
+        foreach (var item in message.OrderItems)
+        {
+            await using var reserve = new NpgsqlCommand("""
+                UPDATE "Catalog"
+                SET "AvailableStock" = "AvailableStock" - @units
+                WHERE "Id" = @product AND "AvailableStock" >= @units
+                """, catalog);
+            reserve.Parameters.AddWithValue("units", item.Units);
+            reserve.Parameters.AddWithValue("product", item.ProductId);
+            if (await reserve.ExecuteNonQueryAsync(cancellationToken) == 0)
+            {
+                return false;
+            }
+        }
+
         // Add Integration event to clean the basket
         var orderStartedIntegrationEvent = new OrderStartedIntegrationEvent(message.UserId);
         await _orderingIntegrationEventService.AddAndSaveEventAsync(orderStartedIntegrationEvent);

@@ -7,7 +7,8 @@ namespace eShop.Basket.API.Grpc;
 
 public class BasketService(
     IBasketRepository repository,
-    ILogger<BasketService> logger) : Basket.BasketBase
+    ILogger<BasketService> logger,
+    IHttpClientFactory httpClientFactory) : Basket.BasketBase
 {
     [AllowAnonymous]
     public override async Task<CustomerBasketResponse> GetBasket(GetBasketRequest request, ServerCallContext context)
@@ -44,6 +45,18 @@ public class BasketService(
         if (logger.IsEnabled(LogLevel.Debug))
         {
             logger.LogDebug("Begin UpdateBasket call from method {Method} for basket id {Id}", context.Method, userId);
+        }
+
+        using var catalogClient = httpClientFactory.CreateClient("catalog-api");
+        foreach (var item in request.Items)
+        {
+            using var product = await catalogClient.GetAsync($"/api/catalog/items/{item.ProductId}?api-version=2.0", context.CancellationToken);
+            if (product.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, $"Product {item.ProductId} does not exist."));
+            }
+
+            product.EnsureSuccessStatusCode();
         }
 
         var customerBasket = MapToCustomerBasket(userId, request);

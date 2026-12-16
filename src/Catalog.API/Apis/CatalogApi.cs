@@ -215,6 +215,7 @@ public static class CatalogApi
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public static async Task<Results<Ok<CatalogItem>, NotFound, BadRequest<ProblemDetails>>> GetItemById(
         HttpContext httpContext,
+        [FromServices] IHttpClientFactory httpClientFactory,
         [AsParameters] CatalogServices services,
         [Description("The catalog item id")] int id)
     {
@@ -224,6 +225,10 @@ public static class CatalogApi
                 Detail = "Id is not valid"
             });
         }
+
+        using var basketClient = httpClientFactory.CreateClient("basket-api");
+        using var readiness = await basketClient.GetAsync("/health", httpContext.RequestAborted);
+        readiness.EnsureSuccessStatusCode();
 
         var item = await services.Context.CatalogItems.Include(ci => ci.CatalogBrand).SingleOrDefaultAsync(ci => ci.Id == id);
 
