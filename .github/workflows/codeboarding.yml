@@ -45,7 +45,8 @@ jobs:
       id-token: write       # mint a GitHub OIDC token for the free hosted tier (write is the only level for id-token)
       actions: read         # let a repeat review download the analysis an earlier run published, instead of re-deriving the whole PR
     steps:
-      - uses: CodeBoarding/CodeBoarding-action@v1
+      # Test of the review comment rework: CodeBoarding-action branch feat/review-comment-v2.
+      - uses: CodeBoarding/CodeBoarding-action@feat/review-comment-v2
         with:
           codeboarding_analysis_location: in_place
           # Billed to the CodeBoarding license in the CODEBOARDING_LICENSE secret.
