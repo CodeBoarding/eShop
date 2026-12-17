@@ -72,9 +72,9 @@ public class BasketService(
                 TimeoutRejectedException or BrokenCircuitException ||
                 exception is OperationCanceledException && !context.CancellationToken.IsCancellationRequested)
             {
-                logger.LogWarning(exception, "Catalog lookup failed while updating a basket");
-                throw new RpcException(new Status(StatusCode.Unavailable,
-                    "Catalog is temporarily unavailable. Your basket has not been changed. Please retry."));
+                // Keep shoppers moving during a Catalog outage: save the basket as sent and skip the check.
+                logger.LogWarning(exception, "Catalog lookup failed; saving the basket without validating its products");
+                existingIds = productIds.ToHashSet();
             }
 
             if (productIds.Any(id => !existingIds.Contains(id)))
